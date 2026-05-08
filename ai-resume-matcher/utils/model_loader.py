@@ -1,32 +1,61 @@
 from functools import lru_cache
-import importlib
 from typing import Any
 
-def _ensure_spacy_model():
-    import spacy
-    try:
-        return spacy.load("en_core_web_sm")  # Full model with parser
-    except OSError:
-        return spacy.blank("en")
-        
+# -----------------------------
+# spaCy NLP Loader
+# -----------------------------
 @lru_cache(maxsize=1)
 def get_spacy_nlp() -> Any:
     """
-    Returns a cached spaCy NLP pipeline.
-    Prefers en_core_web_sm; falls back to blank('en') if not present.
-    """
-    return _ensure_spacy_model()
+    Returns cached spaCy NLP pipeline.
 
+    Priority:
+    1. en_core_web_sm
+    2. fallback to blank('en')
+    """
+
+    import spacy
+
+    try:
+        # Full spaCy model with parser + NER + POS tagging
+        nlp = spacy.load("en_core_web_sm")
+
+    except OSError:
+        # Safe fallback
+        nlp = spacy.blank("en")
+
+        # Add sentencizer if missing
+        if "sentencizer" not in nlp.pipe_names:
+            nlp.add_pipe("sentencizer")
+
+    return nlp
+
+
+# -----------------------------
+# Sentence Transformer Loader
+# -----------------------------
 @lru_cache(maxsize=2)
 def get_sentence_model(model_name: str):
     """
-    Returns a cached SentenceTransformer model.
+    Returns cached SentenceTransformer model.
     """
+
     try:
         from sentence_transformers import SentenceTransformer
+
     except Exception as e:
         raise RuntimeError(
-            "sentence-transformers not installed. Ensure it is in requirements.txt."
+            "sentence-transformers is not installed. "
+            "Add it to requirements.txt."
         ) from e
-    return SentenceTransformer(model_name)
+
+    try:
+        model = SentenceTransformer(model_name)
+
+    except Exception as e:
+        raise RuntimeError(
+            f"Failed to load sentence transformer model: {model_name}"
+        ) from e
+
+    return model
 
